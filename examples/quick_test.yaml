@@ -31,4 +31,3 @@ analysis:
   nmr_m2:
     - {observe: 7Li, partner: 7Li}
     - {observe: 29Si, partner: 7Li}
-  isotope_table: ../../IsotopeProperties

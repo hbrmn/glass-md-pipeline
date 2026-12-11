@@ -50,4 +50,3 @@ analysis:
   nmr_m2:
     - {observe: 23Na, partner: 23Na}
     - {observe: 29Si, partner: 23Na}
-  isotope_table: ../../IsotopeProperties

@@ -1,0 +1,320 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: instrument-style viewer, 3D stage on the left, control/readout column on the right; stacks on phones.
+   Written by mdpipe/visualize.py; the atom data is embedded below. */
+:root {
+  --bg: #eef0f4; --panel: #ffffff; --fg: #1a2130; --muted: #5a6476; --line: #d6dbe3;
+  --stage: #e4e8ee; --accent: #2f5fd0; --boxline: #8a94a6;
+  --si: #3f72d6; --al: #d08b2a; --p: #c25e14; --b: #b0567a; --o: #d8463d;
+  --li: #b8558c; --na: #9a5ce0; --k: #7d4bc4; --mg: #5f8f1e; --ca: #3a9a5a; --zn: #6b7a99; --el-other: #8a8f99;
+  --q4: #2f5fd0; --q3: #139a9a; --q2: #6f9e2c; --q1: #d99a16; --q0: #8a5a2b;
+  --bo: #9aa3b2; --nbo: #d8463d;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1218; --panel: #151b24; --fg: #e5e9f0; --muted: #98a2b3; --line: #29313d;
+  --stage: #0a0d12; --accent: #7ea4ff; --boxline: #5d687a;
+  --si: #6d9bf2; --al: #e8a94b; --p: #f0883e; --b: #d781a2; --o: #ef6a5f;
+  --li: #e07fb5; --na: #b689f2; --k: #a47ae6; --mg: #8dbb47; --ca: #5cc27e; --zn: #95a3c2; --el-other: #a3a9b4;
+  --q4: #6d9bf2; --q3: #2cc2c2; --q2: #9bc95a; --q1: #f0b43a; --q0: #c08a5a;
+  --bo: #7d8696; --nbo: #ef6a5f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1218; --panel: #151b24; --fg: #e5e9f0; --muted: #98a2b3; --line: #29313d;
+  --stage: #0a0d12; --accent: #7ea4ff; --boxline: #5d687a;
+  --si: #6d9bf2; --al: #e8a94b; --p: #f0883e; --b: #d781a2; --o: #ef6a5f;
+  --li: #e07fb5; --na: #b689f2; --k: #a47ae6; --mg: #8dbb47; --ca: #5cc27e; --zn: #95a3c2; --el-other: #a3a9b4;
+  --q4: #6d9bf2; --q3: #2cc2c2; --q2: #9bc95a; --q1: #f0b43a; --q0: #c08a5a;
+  --bo: #7d8696; --nbo: #ef6a5f; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 28px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: grid; gap: 4px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; color: var(--muted); letter-spacing: .02em; }
+h1 { font-size: 22px; font-weight: 600; margin: 0; text-wrap: balance; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.stage { position: relative; background: var(--stage); border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  height: clamp(340px, 72vh, 760px); touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.hint { position: absolute; left: 12px; bottom: 10px; font-family: var(--mono); font-size: 11px; color: var(--muted); pointer-events: none; }
+.status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-family: var(--mono); font-size: 12px; text-align: center; padding: 16px; }
+aside { display: grid; gap: 14px; min-width: 0; }
+.section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 13px; padding: 7px 8px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 500; }
+.seg button:focus-visible, .toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toggles { display: grid; gap: 7px; }
+.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+.toggle input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+.legend { display: grid; gap: 6px; }
+.lg { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; }
+.num { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pick { font-size: 13px; min-height: 44px; }
+.pick b { font-weight: 600; }
+.pick .coords { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin: 0; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.bars { display: grid; gap: 5px; }
+.bars .sub { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+.bar { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-family: var(--mono); font-size: 12px; }
+.track { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.fill { display: block; height: 100%; border-radius: 4px; }
+.note { font-size: 12.5px; color: var(--muted); max-width: 75ch; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="eyebrow"></div>
+    <h1 id="heading"></h1>
+  </header>
+
+  <div class="main">
+    <div class="stage" id="stage">
+      <div class="status" id="status">Loading the 3D viewer…</div>
+      <div class="hint">drag to rotate · scroll or pinch to zoom · click an atom</div>
+    </div>
+
+    <aside>
+      <section class="section">
+        <div class="label">Colour by</div>
+        <div class="seg" role="group" aria-label="Colour mode">
+          <button id="mode-el" aria-pressed="true">Element</button>
+          <button id="mode-qn" aria-pressed="false">Qⁿ / BO–NBO</button>
+        </div>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="t-mod" checked> <span id="t-mod-label">Show modifiers</span></label>
+          <label class="toggle"><input type="checkbox" id="t-bonds" checked> <span id="t-bonds-label">Show network bonds</span></label>
+          <label class="toggle"><input type="checkbox" id="t-box" checked> Show box edges</label>
+          <label class="toggle"><input type="checkbox" id="t-fill"> Space-filling atoms</label>
+          <label class="toggle"><input type="checkbox" id="t-rot"> Auto-rotate</label>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="label" id="legend-title">Elements in this frame</div>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="section">
+        <div class="label">Selected atom</div>
+        <div class="pick" id="pick">Click an atom to see its neighbours.</div>
+      </section>
+
+      <section class="section">
+        <div class="label">Trajectory averages</div>
+        <dl class="stats" id="stats"></dl>
+        <div class="bars" id="qnbars"></div>
+      </section>
+    </aside>
+  </div>
+
+  <p class="note" id="note"></p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = __DATA__;
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const SUB = s => s.replace(/(\d+)/g, m => m.split('').map(c => '₀₁₂₃₄₅₆₇₈₉'[+c]).join(''));
+  const fmt = (v, n) => Number(v).toFixed(n);
+
+  // ---------- text
+  $('eyebrow').textContent = `LAMMPS · ${DATA.potential} · final frame of the ${DATA.T} K production run`;
+  $('heading').textContent = `${DATA.tag}: ` + Object.entries(DATA.mol).map(([ox, v]) => `${fmt(v, 1)} ${SUB(ox)}`).join(' – ')
+    + ` (mol%), ${DATA.atoms.length} atoms`;
+  const formers = DATA.formers, mods = DATA.elements.filter(e => e !== 'O' && !formers.includes(e));
+  $('t-mod-label').textContent = mods.length ? `Show ${mods.join(', ')}` : 'Show modifiers';
+  $('t-mod').disabled = !mods.length;
+  $('t-bonds-label').textContent = `Show ${formers.map(f => f + '–O').join(', ') || 'network'} bonds`;
+  const cutTxt = Object.entries(DATA.cuts).map(([k, v]) => `${k} ≤ ${fmt(v, 2)} Å`).join(', ');
+  $('note').textContent = `Coordinates are wrapped into the ${fmt(DATA.L[0], 1)} Å periodic box. A bond that crosses the boundary is drawn as two half-bonds, one at each side of the box. Neighbour cutoffs: ${cutTxt}. The legend counts are for this single frame; the averages are taken over all ${DATA.nFrames} production frames.`;
+
+  const stage = $('stage'), status = $('status');
+  if (!window.THREE || !THREE.OrbitControls) { status.textContent = 'The 3D library did not load. Check the internet connection and reload the page.'; return; }
+  status.remove();
+
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const elColor = el => css('--' + el.toLowerCase()) || css('--el-other');
+  const L = DATA.L, half = L.map(v => v / 2);
+  const atoms = DATA.atoms.map(a => ({ el: a[0], p: new THREE.Vector3(a[1] - half[0], a[2] - half[1], a[3] - half[2]), info: a[4] }));
+  const ELS = DATA.elements;
+
+  // ---------- scene
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  stage.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 2000);
+  camera.position.set(L[0] * 1.9, L[1] * 1.3, L[2] * 2.35);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 0.9;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.65); sun.position.set(30, 40, 25); camera.add(sun); scene.add(camera);
+
+  // ---------- atoms: one instanced mesh per element
+  const sphere = new THREE.SphereGeometry(1, 22, 16);
+  const RADII = {
+    stick: { Si: 0.36, Al: 0.4, P: 0.34, B: 0.3, O: 0.5, Li: 0.5, Na: 0.62, K: 0.75, Mg: 0.52, Ca: 0.62, Zn: 0.5 },
+    fill: { Si: 0.75, Al: 0.8, P: 0.7, B: 0.6, O: 1.25, Li: 0.9, Na: 1.1, K: 1.35, Mg: 0.95, Ca: 1.1, Zn: 0.95 },
+  };
+  const radius = (style, el) => RADII[style][el] || (style === 'fill' ? 1.0 : 0.55);
+  const meshes = {};
+  ELS.forEach(el => {
+    const ids = atoms.map((a, i) => a.el === el ? i : -1).filter(i => i >= 0);
+    const mat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05, transparent: true, opacity: 1 });
+    const m = new THREE.InstancedMesh(sphere, mat, ids.length);
+    m.userData.ids = ids; meshes[el] = m; scene.add(m);
+  });
+  const dummy = new THREE.Object3D();
+  function placeAtoms(style) {
+    ELS.forEach(el => {
+      const m = meshes[el], r = radius(style, el);
+      m.userData.ids.forEach((id, k) => { dummy.position.copy(atoms[id].p); dummy.scale.setScalar(r); dummy.quaternion.identity(); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); });
+      m.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  // ---------- half-bonds (former–O)
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 12, 1, true);
+  const bonds = new THREE.InstancedMesh(cyl, new THREE.MeshStandardMaterial({ roughness: 0.5 }), Math.max(1, DATA.bonds.length * 2));
+  bonds.count = DATA.bonds.length * 2;
+  const halfOwners = [], up = new THREE.Vector3(0, 1, 0);
+  DATA.bonds.forEach((b, n) => {
+    const [i, j, dx, dy, dz] = b, dv = new THREE.Vector3(dx, dy, dz);
+    [[i, dv.clone().multiplyScalar(0.5)], [j, dv.clone().multiplyScalar(-0.5)]].forEach(([id, h], s) => {
+      dummy.position.copy(atoms[id].p).addScaledVector(h, 0.5);
+      dummy.quaternion.setFromUnitVectors(up, h.clone().normalize());
+      dummy.scale.set(0.11, h.length(), 0.11); dummy.updateMatrix();
+      bonds.setMatrixAt(2 * n + s, dummy.matrix); halfOwners.push(id);
+    });
+  });
+  scene.add(bonds);
+
+  // ---------- box edges and selection marker
+  const boxMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.8 });
+  const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L[0], L[1], L[2])), boxMat); scene.add(box);
+  const ring = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.9 }));
+  ring.visible = false; scene.add(ring);
+
+  // ---------- colours
+  let mode = 'el';
+  const isMod = el => mods.includes(el);
+  function colorOf(a) {
+    if (mode === 'el') return elColor(a.el);
+    if (formers.includes(a.el)) return css('--q' + Math.min(4, a.info.q));
+    if (a.el === 'O') return css(a.info.nf >= 2 ? '--bo' : '--nbo');
+    return elColor(a.el);
+  }
+  const col = new THREE.Color();
+  function paint() {
+    ELS.forEach(el => {
+      const m = meshes[el];
+      m.userData.ids.forEach((id, k) => { col.set(colorOf(atoms[id])); m.setColorAt(k, col); });
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      const faded = mode === 'qn' && isMod(el);
+      m.material.opacity = faded ? 0.22 : 1; m.material.depthWrite = !faded;
+    });
+    halfOwners.forEach((id, k) => { col.set(colorOf(atoms[id])); bonds.setColorAt(k, col); });
+    if (bonds.instanceColor) bonds.instanceColor.needsUpdate = true;
+    boxMat.color.set(css('--boxline'));
+    ring.material.color.set(css('--fg'));
+    scene.background = new THREE.Color(css('--stage'));
+    legend();
+  }
+
+  // ---------- legend + stats
+  const count = f => atoms.filter(f).length;
+  const dotStyle = c => `background:${c}`;
+  function legend() {
+    let rows;
+    if (mode === 'el') {
+      $('legend-title').textContent = 'Elements in this frame';
+      rows = ELS.map(e => [elColor(e), e, count(a => a.el === e)]);
+    } else {
+      $('legend-title').textContent = 'Speciation in this frame';
+      rows = [];
+      formers.forEach(f => [4, 3, 2, 1, 0].forEach(q => {
+        const n = count(a => a.el === f && Math.min(4, a.info.q) === q);
+        if (n) rows.push([css('--q' + q), `${f} Q${q}${q === 4 ? '+' : ''}`, n]);
+      }));
+      rows.push([css('--bo'), 'Bridging O', count(a => a.el === 'O' && a.info.nf >= 2)]);
+      rows.push([css('--nbo'), 'Non-bridging O', count(a => a.el === 'O' && a.info.nf < 2)]);
+      mods.forEach(e => rows.push([elColor(e), `${e} (faded)`, count(a => a.el === e)]));
+    }
+    $('legend').innerHTML = rows.map(([c, n, k]) => `<div class="lg"><span class="dot" style="${dotStyle(c)}"></span><span>${n}</span><span class="num">${k}</span></div>`).join('');
+  }
+  (function stats() {
+    const rows = [['Density', fmt(DATA.density, 3) + ' g/cm³'], ['Box edge', fmt(L[0], 2) + ' Å']];
+    Object.entries(DATA.cn).forEach(([k, v]) => rows.push(['CN ' + k.replace('-', '–'), fmt(v, 2)]));
+    if (DATA.oSpec) rows.push(['NBO / BO', fmt(DATA.oSpec.NBO * 100, 0) + ' / ' + fmt(DATA.oSpec.BO * 100, 0) + ' %']);
+    $('stats').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    $('qnbars').innerHTML = Object.entries(DATA.qn).map(([f, d]) => `<div class="sub">${f} Qⁿ</div>` + [4, 3, 2, 1, 0].map(q => {
+      const v = d['Q' + q] || 0;
+      return `<div class="bar"><span>Q${q}</span><span class="track"><span class="fill" style="width:${fmt(v * 100, 1)}%;background:var(--q${q})"></span></span><span class="num">${fmt(v * 100, 1)}%</span></div>`;
+    }).join('')).join('');
+  })();
+
+  // ---------- picking
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const targets = ELS.filter(el => meshes[el].visible && !(mode === 'qn' && isMod(el))).map(el => meshes[el]);
+    const hit = ray.intersectObjects(targets)[0];
+    select(hit ? hit.object.userData.ids[hit.instanceId] : null);
+  });
+  const fill = $('t-fill');
+  function select(id) {
+    const out = $('pick');
+    if (id === null) { ring.visible = false; out.textContent = 'Click an atom to see its neighbours.'; return; }
+    const a = atoms[id], i = a.info;
+    ring.position.copy(a.p); ring.scale.setScalar(radius(fill.checked ? 'fill' : 'stick', a.el) * 1.35); ring.visible = true;
+    let txt;
+    if (formers.includes(a.el)) txt = `<b>${a.el}, Q${i.q}</b><br>${i.cn} O neighbours, ${i.q} of them bridging`;
+    else if (a.el === 'O') txt = `<b>${i.nf >= 2 ? 'Bridging O' : i.nf === 1 ? 'Non-bridging O' : 'Free O'}</b><br>bonded to ${i.nf} network former${i.nf === 1 ? '' : 's'}, ${i.nm} modifier${i.nm === 1 ? '' : 's'} nearby`;
+    else txt = `<b>${a.el}</b><br>${i.cn} O neighbours`;
+    const p = DATA.atoms[id];
+    out.innerHTML = txt + `<div class="coords">atom ${id + 1} · x ${fmt(p[1], 2)}  y ${fmt(p[2], 2)}  z ${fmt(p[3], 2)} Å</div>`;
+  }
+
+  // ---------- controls
+  function setMode(m) { mode = m; $('mode-el').setAttribute('aria-pressed', m === 'el'); $('mode-qn').setAttribute('aria-pressed', m === 'qn'); paint(); }
+  $('mode-el').onclick = () => setMode('el');
+  $('mode-qn').onclick = () => setMode('qn');
+  $('mode-qn').disabled = !formers.length;
+  $('t-mod').onchange = e => mods.forEach(el => { meshes[el].visible = e.target.checked; });
+  $('t-bonds').onchange = e => { bonds.visible = e.target.checked && !fill.checked; };
+  $('t-box').onchange = e => { box.visible = e.target.checked; };
+  fill.onchange = () => { placeAtoms(fill.checked ? 'fill' : 'stick'); bonds.visible = !fill.checked && $('t-bonds').checked; ring.visible = false; };
+  $('t-rot').onchange = e => { controls.autoRotate = e.target.checked; };
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) { $('t-rot').checked = true; controls.autoRotate = true; }
+
+  // ---------- theme + size
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  (mq.addEventListener ? mq.addEventListener('change', paint) : mq.addListener(paint));
+  new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(stage);
+
+  placeAtoms('stick'); paint(); resize();
+  (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+})();
+</script>

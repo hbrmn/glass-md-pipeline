@@ -18,6 +18,8 @@ from .builder import AVOGADRO
 from .elements import MASS, NEUTRON_B
 
 MU0_4PI = 1e-7            # T m / A
+DEFAULT_ISOTOPE_TABLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                     'data', 'IsotopeProperties')
 HBAR = 1.054571817e-34    # J s
 
 
@@ -50,7 +52,9 @@ def pair_key(a, b):
 
 
 def load_isotopes(path):
-    """Read dypole's IsotopeProperties table -> {'7Li': (gamma, I, abundance)}."""
+    """Read the IsotopeProperties table (tab separated: Atom, Nucleus, Name,
+    Mass, Spin, Abundance(%), Gamma(10^7 rad/s/T), ...)
+    -> {'7Li': (gamma, I, abundance)}."""
     iso = {}
     with open(path, encoding='utf-8') as fh:
         next(fh)
@@ -136,7 +140,10 @@ def analyse_run(run_dir, cfg):
 
     m2_cfg = ana.get('nmr_m2', [])
     if m2_cfg:
-        iso_path = os.path.join(cfg['_base_dir'], ana.get('isotope_table', '../IsotopeProperties'))
+        if ana.get('isotope_table'):
+            iso_path = os.path.join(cfg['_base_dir'], ana['isotope_table'])
+        else:
+            iso_path = DEFAULT_ISOTOPE_TABLE
         isotopes = load_isotopes(iso_path)
     m2_sum = {k: 0.0 for k in range(len(m2_cfg))}
 

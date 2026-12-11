@@ -1,12 +1,12 @@
-# mdpipe: an automated LAMMPS pipeline for compositional series
+# glass-md-pipeline: automated LAMMPS simulations for compositional series
 
 You put everything into **one master input file**: compositions, force field,
 thermal history and the analyses you want. You get back **tables and plots
 for the whole series**: partial RDFs, coordination numbers, Qn speciation,
 bond-angle distributions, neutron S(q), density, diffusion coefficients and
-NMR dipolar second moments.
+NMR dipolar second moments, plus an interactive 3D view of each glass.
 
-This README is also a tutorial. It walks through how the pipeline is built,
+The Python package inside is called `mdpipe`. This README is also a tutorial. It walks through how the pipeline is built,
 one step at a time, so that you can change or extend it.
 
 ```
@@ -17,23 +17,32 @@ master_input.yaml
  │1 config  │──▶│2 builder │──▶│3 lammps_input│──▶│4 runner  │──▶│5 analysis │──▶│6 report  │
  │expand the│   │atoms, box│   │stages → in.  │   │local or  │   │RDF, CN,   │   │series CSV│
  │series    │   │data file │   │lammps        │   │SLURM     │   │Qn, S(q).. │   │+ plots   │
- └──────────┘   └──────────┘   └──────────────┘   └──────────┘   └───────────┘   └──────────┘
+ └──────────┘   └──────────┘   └──────────────┘   └──────────┘   └─────┬─────┘   └──────────┘
+                                                                       ▼
+                                                                 ┌───────────┐
+                                                                 │6b visual- │
+                                                                 │ize: 3D    │
+                                                                 │web viewer │
+                                                                 └───────────┘
 ```
 
 ```
-md_pipeline/
-├── pipeline.py              # command-line driver (the only thing you run)
-├── master_input.yaml        # production-style example: Li2O–SiO2 series
-├── examples/quick_test.yaml # tiny version for testing (~3 min)
-├── potentials/pedone.yaml   # force field definition
+glass-md-pipeline/
+├── pipeline.py                         # command-line driver (the only thing you run)
+├── master_input.yaml                   # production-style example: Li2O–SiO2 series
+├── examples/quick_test.yaml            # tiny Li2O–SiO2 test (~3 min)
+├── examples/sodium_silicate_quick.yaml # Na2O·2SiO2, 450 atoms (~4 min on 4 cores)
+├── potentials/pedone.yaml              # force field definition
+├── data/IsotopeProperties              # NMR isotope table (γ, spin, abundance)
 └── mdpipe/
-    ├── config.py            # step 1
-    ├── builder.py           # step 2
-    ├── lammps_input.py      # step 3
-    ├── runner.py            # step 4
-    ├── analysis.py          # step 5
-    ├── report.py            # step 6
-    └── elements.py          # masses, neutron scattering lengths
+    ├── config.py                       # step 1
+    ├── builder.py                      # step 2
+    ├── lammps_input.py                 # step 3
+    ├── runner.py                       # step 4
+    ├── analysis.py                     # step 5
+    ├── report.py                       # step 6
+    ├── visualize.py                    # step 6b (+ templates/box_viewer.html)
+    └── elements.py                     # masses, neutron scattering lengths
 ```
 
 ---
@@ -64,7 +73,12 @@ These ideas matter more than any individual line of code:
 ## Step 0b: Installation
 
 ```bash
-pip install numpy scipy pandas matplotlib pyyaml
+git clone https://github.com/hbrmn/glass-md-pipeline.git
+```
+
+```bash
+cd glass-md-pipeline
+pip install -r requirements.txt
 ```
 
 LAMMPS needs the **KSPACE** package (long-range Coulomb) and **EXTRA-PAIR**
@@ -308,9 +322,9 @@ How each quantity is computed:
   D = slope/6 fitted to the second half of the curve. At 300 K over 100 ps you
   only see vibrations. For ion dynamics, add a production stage at higher T
   (several temperatures give an Arrhenius plot).
-* **NMR dipolar second moments** (links to SED/REDOR in `dypole.py`). These are
-  van Vleck sums over the structure, using γ, I and natural abundance from the
-  repository's `IsotopeProperties` table:
+* **NMR dipolar second moments** (to compare with SED/REDOR experiments). These are
+  van Vleck sums over the structure, using γ, I and natural abundance from
+  `data/IsotopeProperties`. Set `analysis: isotope_table:` to use another table:
   * homonuclear: M₂ = (3/5)(μ₀/4π)² γ⁴ħ² I(I+1) · a · ⟨Σ r⁻⁶⟩
   * heteronuclear (observe I, partner S): M₂ = (4/15)(μ₀/4π)² γ_I²γ_S²ħ² S(S+1) · a_S · ⟨Σ r⁻⁶⟩
 
@@ -335,10 +349,28 @@ How each quantity is computed:
 
 ---
 
+## Step 6b: 3D viewer (`mdpipe/visualize.py`)
+
+`python pipeline.py <input>.yaml visualize` (also part of `all`) writes
+`runs/<name>/analysis/box_viewer.html` for every analysed run. Open it in a
+browser. It needs internet access, because it loads three.js from a CDN. It shows
+the last production frame:
+
+* all atoms in the periodic box, with network-former–O bonds (bonds across the
+  boundary are drawn as two half-bonds);
+* colouring by element, or by Qⁿ for the network formers (`analysis: qn: formers`)
+  and bridging / non-bridging for O, with the modifiers faded;
+* clicking an atom shows its neighbours; the side panel repeats the trajectory
+  averages (density, CN, Qⁿ).
+
+The cutoffs are the ones the analysis used (`summary.json`).
+
+---
+
 ## Step 7: Using it
 
 ```bash
-cd md_pipeline
+cd glass-md-pipeline
 # 1) smoke test: tiny boxes, short runs (~3 min), checks the whole chain
 python pipeline.py examples/quick_test.yaml all
 python pipeline.py examples/quick_test.yaml status
@@ -355,6 +387,7 @@ python pipeline.py master_input.yaml prepare   # inspect runs/*/in.lammps!
 python pipeline.py master_input.yaml run       # local, or writes SLURM jobs
 python pipeline.py master_input.yaml analyze   # after the jobs finished
 python pipeline.py master_input.yaml report
+python pipeline.py master_input.yaml visualize # 3D viewer per run
 ```
 
 Add `--force` to redo a step that has already been done, e.g. after changing

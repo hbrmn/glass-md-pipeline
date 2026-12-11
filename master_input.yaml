@@ -88,6 +88,6 @@ analysis:
   bond_angles: [O-Si-O, Si-O-Si]
   msd: true
   nmr_m2:                     # van Vleck second moments from the structure
+                              # (isotope data: data/IsotopeProperties; override with isotope_table: path)
     - {observe: 7Li, partner: 7Li}
     - {observe: 29Si, partner: 7Li}
-  isotope_table: ../IsotopeProperties

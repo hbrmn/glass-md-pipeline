@@ -8,6 +8,7 @@ Usage
     python pipeline.py master_input.yaml run        # run / submit LAMMPS
     python pipeline.py master_input.yaml analyze    # analyse finished runs
     python pipeline.py master_input.yaml report     # series tables and plots
+    python pipeline.py master_input.yaml visualize  # 3D viewer page per run
     python pipeline.py master_input.yaml status     # what is done?
 
 Every step can be repeated: finished runs are skipped unless --force is given.
@@ -23,6 +24,7 @@ from mdpipe.config import load_config
 from mdpipe.lammps_input import write_input
 from mdpipe.report import make_report
 from mdpipe.runner import is_finished, run_all
+from mdpipe.visualize import visualize_run
 
 
 def prepare(cfg, force=False):
@@ -53,6 +55,14 @@ def analyze(cfg, force=False):
               f"CN {', '.join(f'{k} {v:.2f}' for k, v in s.get('CN_mean', {}).items())}")
 
 
+def visualize(cfg):
+    for run in cfg['_runs']:
+        if not os.path.exists(os.path.join(run['dir'], 'analysis', 'summary.json')):
+            print(f"[visualize] {run['tag']}: not analysed yet, skipped")
+            continue
+        print(f"[visualize] {run['tag']}: wrote {visualize_run(run['dir'], cfg)}")
+
+
 def status(cfg):
     for run in cfg['_runs']:
         prep = os.path.exists(os.path.join(run['dir'], 'in.lammps'))
@@ -64,7 +74,7 @@ def status(cfg):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('config')
-    ap.add_argument('step', choices=['prepare', 'run', 'analyze', 'report', 'status', 'all'])
+    ap.add_argument('step', choices=['prepare', 'run', 'analyze', 'report', 'visualize', 'status', 'all'])
     ap.add_argument('--force', action='store_true', help='redo steps that are already done')
     args = ap.parse_args()
 
@@ -80,6 +90,8 @@ def main():
         analyze(cfg, args.force)
     if args.step in ('report', 'all'):
         make_report(cfg)
+    if args.step in ('visualize', 'all'):
+        visualize(cfg)
     if args.step == 'status':
         status(cfg)
 
